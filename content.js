@@ -184,6 +184,20 @@ async function initNozo() {
         draggedLink = null;
     });
 
+    document.addEventListener('click', (e) => {
+        if (!e.altKey) return;
+
+        let target = e.target;
+        if (target.nodeType === 3) target = target.parentNode;
+
+        const anchor = target.closest('a');
+
+        if (anchor && anchor.href && (anchor.href.startsWith('http://') || anchor.href.startsWith('https://'))) {
+            e.preventDefault();
+            openNozo(anchor.href);
+        }
+    });
+
     // Provide global for E2E testing if needed
     window.openNozo = openNozo;
 
