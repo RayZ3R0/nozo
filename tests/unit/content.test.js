@@ -108,6 +108,61 @@ describe('Nozo Content Script', () => {
         });
     });
 
+    describe('Alt+Click Quick Preview', () => {
+        test('opens nozo on alt+click of a valid link', () => {
+            const overlay = document.getElementById('nozo-overlay-container');
+            const iframe = document.getElementById('nozo-iframe');
+            const link = document.createElement('a');
+            link.href = 'https://example.com';
+            link.textContent = 'Example';
+            document.body.appendChild(link);
+
+            const clickEvent = new MouseEvent('click', {
+                bubbles: true,
+                altKey: true,
+            });
+
+            link.dispatchEvent(clickEvent);
+
+            expect(iframe.src).toBe('https://example.com/');
+            expect(overlay.classList.contains('visible')).toBe(true);
+        });
+
+        test('does not open on plain click (no alt)', () => {
+            const iframe = document.getElementById('nozo-iframe');
+            const link = document.createElement('a');
+            link.href = 'https://example.com';
+            link.textContent = 'Example';
+            document.body.appendChild(link);
+
+            const clickEvent = new MouseEvent('click', {
+                bubbles: true,
+                altKey: false,
+            });
+
+            link.dispatchEvent(clickEvent);
+
+            expect(iframe.src).toBe('about:blank');
+        });
+
+        test('blocks unsafe URLs on alt+click', () => {
+            const iframe = document.getElementById('nozo-iframe');
+            const link = document.createElement('a');
+            link.href = 'javascript:alert(1)';
+            link.textContent = 'bad';
+            document.body.appendChild(link);
+
+            const clickEvent = new MouseEvent('click', {
+                bubbles: true,
+                altKey: true,
+            });
+
+            link.dispatchEvent(clickEvent);
+
+            expect(iframe.src).toBe('about:blank');
+        });
+    });
+
     describe('Security Edge Cases', () => {
         test('handles javascript: URLs', () => {
             const dropZone = document.getElementById('nozo-drop-zone');
