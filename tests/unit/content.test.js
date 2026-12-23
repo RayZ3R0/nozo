@@ -4,6 +4,11 @@
 
 // Mock Chrome API
 global.chrome = {
+    storage: {
+        sync: {
+            get: jest.fn().mockResolvedValue({ dropZonePosition: 'bottom-center' }),
+        },
+    },
     runtime: {
         onMessage: {
             addListener: jest.fn(),
@@ -14,19 +19,28 @@ global.chrome = {
 const { initNozo } = require('../../content');
 
 describe('Nozo Content Script', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
         // Reset DOM
         document.body.innerHTML = '';
         jest.clearAllMocks();
+        chrome.storage.sync.get.mockResolvedValue({ dropZonePosition: 'bottom-center' });
 
         // Initialize
-        initNozo();
+        await initNozo();
     });
 
     afterEach(() => {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
         // Clean up body
         document.body.innerHTML = '';
     });
+
+    function sendRuntimeMessage(message, sendResponse) {
+        const listenerCalls = chrome.runtime.onMessage.addListener.mock.calls;
+        const listener = listenerCalls[listenerCalls.length - 1][0];
+        return listener(message, undefined, sendResponse);
+    }
 
     test('injects overlay and drop zone into DOM', () => {
         expect(document.getElementById('nozo-overlay-container')).not.toBeNull();
@@ -35,6 +49,7 @@ describe('Nozo Content Script', () => {
 
     describe('Drag and Drop Mechanics', () => {
         test('activates drop zone on dragstart of a link', () => {
+            jest.useFakeTimers();
             const dropZone = document.getElementById('nozo-drop-zone');
             const link = document.createElement('a');
             link.href = 'https://example.com';
@@ -50,11 +65,10 @@ describe('Nozo Content Script', () => {
             });
 
             link.dispatchEvent(dragStartEvent);
+            jest.runOnlyPendingTimers();
 
-            setTimeout(() => {
-                expect(dropZone.classList.contains('active')).toBe(true);
-                expect(dragStartEvent.dataTransfer.setData).toHaveBeenCalledWith('text/plain', 'https://example.com/');
-            }, 100);
+            expect(dropZone.classList.contains('active')).toBe(true);
+            expect(dragStartEvent.dataTransfer.setData).toHaveBeenCalledWith('text/plain', 'https://example.com/');
         });
 
         test('ignores dragstart of non-link elements', () => {
@@ -95,7 +109,7 @@ describe('Nozo Content Script', () => {
     });
 
     describe('Security Edge Cases', () => {
-        test('handles javascript: URLs (Should ideally be blocked)', () => {
+        test('handles javascript: URLs', () => {
             const dropZone = document.getElementById('nozo-drop-zone');
             const iframe = document.getElementById('nozo-iframe');
 
@@ -109,8 +123,69 @@ describe('Nozo Content Script', () => {
             dropZone.dispatchEvent(dropEvent);
 
             expect(iframe.src).toBe('about:blank');
-            // Or check that console.warn was called if mocked? 
-            // But checking src didn't change is sufficient for "secure".
+        });
+    });
+
+    describe('Runtime Message API', () => {
+        test('openNozo message opens a valid URL', () => {
+            const overlay = document.getElementById('nozo-overlay-container');
+            const iframe = document.getElementById('nozo-iframe');
+
+            sendRuntimeMessage({ action: 'openNozo', url: 'https://example.com' });
+
+            expect(iframe.src).toBe('https://example.com/');
+            expect(overlay.classList.contains('visible')).toBe(true);
+        });
+
+        test('openNozo message rejects invalid URLs', () => {
+            const iframe = document.getElementById('nozo-iframe');
+
+            sendRuntimeMessage({ action: 'openNozo', url: 'javascript:alert(1)' });
+
+            expect(iframe.src).toBe('about:blank');
+        });
+
+        test('closeNozo message hides the overlay', () => {
+            const overlay = document.getElementById('nozo-overlay-container');
+
+            sendRuntimeMessage({ action: 'openNozo', url: 'https://example.com' });
+            sendRuntimeMessage({ action: 'closeNozo' });
+
+            expect(overlay.classList.contains('visible')).toBe(false);
+        });
+
+        test('expandNozo message opens the current URL in a new tab', () => {
+            const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+
+            sendRuntimeMessage({ action: 'openNozo', url: 'https://example.com' });
+            sendRuntimeMessage({ action: 'expandNozo' });
+
+            expect(openSpy).toHaveBeenCalledWith('https://example.com/', '_blank');
+        });
+
+        test('copyNozoUrl message copies the current URL', async () => {
+            const writeText = jest.fn().mockResolvedValue();
+            const sendResponse = jest.fn();
+            Object.defineProperty(navigator, 'clipboard', {
+                configurable: true,
+                value: { writeText },
+            });
+
+            sendRuntimeMessage({ action: 'openNozo', url: 'https://example.com' });
+            const handledAsync = sendRuntimeMessage({ action: 'copyNozoUrl' }, sendResponse);
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(handledAsync).toBe(true);
+            expect(writeText).toHaveBeenCalledWith('https://example.com/');
+            expect(sendResponse).toHaveBeenCalledWith({ ok: true });
+        });
+
+        test('malformed messages are ignored', () => {
+            expect(() => {
+                sendRuntimeMessage(null);
+                sendRuntimeMessage({});
+            }).not.toThrow();
         });
     });
 });
