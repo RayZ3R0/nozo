@@ -13,7 +13,7 @@ body {
 }
 
 .container {
-    max-width: 500px;
+    max-width: 620px;
     margin: 0 auto;
     padding: 40px 24px;
 }
@@ -42,6 +42,7 @@ h1 {
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 16px;
     padding: 24px;
+    margin-bottom: 20px;
 }
 
 h2 {
@@ -49,6 +50,12 @@ h2 {
     font-weight: 600;
     color: #fff;
     margin-bottom: 8px;
+}
+
+h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: #f4f4f5;
 }
 
 .description {
@@ -63,7 +70,76 @@ h2 {
     gap: 12px;
 }
 
-.radio-option {
+.shortcut-section {
+    margin-bottom: 24px;
+}
+
+.shortcut-section h3 {
+    margin-bottom: 12px;
+}
+
+.shortcut-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.shortcut-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 16px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+}
+
+.shortcut-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.shortcut-recorder,
+.reset-button {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    color: #e4e4e7;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 36px;
+    padding: 8px 12px;
+    transition: all 0.2s ease;
+}
+
+.shortcut-recorder {
+    min-width: 150px;
+    background: rgba(59, 130, 246, 0.16);
+    text-align: center;
+}
+
+.shortcut-recorder.recording {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: rgba(245, 158, 11, 0.55);
+    color: #fbbf24;
+}
+
+.reset-button {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.shortcut-recorder:hover,
+.reset-button:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.24);
+}
+
+.radio-option,
+.checkbox-option {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -75,29 +151,41 @@ h2 {
     transition: all 0.2s ease;
 }
 
-.radio-option:hover {
+.radio-option:hover,
+.checkbox-option:hover {
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(255, 255, 255, 0.15);
 }
 
-.radio-option:has(input:checked) {
+.radio-option:has(input:checked),
+.checkbox-option:has(input:checked) {
     background: rgba(59, 130, 246, 0.15);
     border-color: rgba(59, 130, 246, 0.5);
 }
 
-.radio-option input[type="radio"] {
+.radio-option input[type="radio"],
+.checkbox-option input[type="checkbox"] {
     appearance: none;
     width: 20px;
     height: 20px;
     border: 2px solid rgba(255, 255, 255, 0.3);
-    border-radius: 50%;
     background: transparent;
     cursor: pointer;
+    flex-shrink: 0;
     position: relative;
     transition: all 0.2s ease;
 }
 
-.radio-option input[type="radio"]:checked {
+.radio-option input[type="radio"] {
+    border-radius: 50%;
+}
+
+.checkbox-option input[type="checkbox"] {
+    border-radius: 5px;
+}
+
+.radio-option input[type="radio"]:checked,
+.checkbox-option input[type="checkbox"]:checked {
     border-color: #3b82f6;
     background: #3b82f6;
 }
@@ -114,11 +202,33 @@ h2 {
     border-radius: 50%;
 }
 
-.radio-label {
+.checkbox-option input[type="checkbox"]:checked::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 6px;
+    width: 5px;
+    height: 10px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.radio-label,
+.checkbox-label {
+    display: block;
     font-size: 15px;
     font-weight: 500;
     color: #e4e4e7;
     flex: 1;
+}
+
+.checkbox-description {
+    display: block;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #a1a1aa;
+    margin-top: 4px;
 }
 
 .default-badge {
@@ -153,4 +263,20 @@ h2 {
     background: rgba(34, 197, 94, 0.15);
     color: #22c55e;
     border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+@media (max-width: 560px) {
+    .shortcut-row {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .shortcut-controls {
+        width: 100%;
+    }
+
+    .shortcut-recorder {
+        flex: 1;
+        min-width: 0;
+    }
 }

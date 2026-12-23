@@ -109,6 +109,35 @@
     border-color: #22c55e;
 }
 
+#nozo-copy-toast {
+    position: absolute;
+    top: 104px;
+    right: 52px;
+    width: max-content;
+    max-width: 180px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    background: rgba(30, 30, 30, 0.84);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+    color: white;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(6px);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+#nozo-copy-toast.visible {
+    opacity: 1;
+    transform: translateX(0);
+}
+
 #nozo-iframe {
     background: white;
     width: 100%;

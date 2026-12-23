@@ -73,6 +73,31 @@ test.describe('Nozo Extension E2E', () => {
         await expect(iframe).toHaveAttribute('src', /iana\.org/);
     });
 
+    test('focused new tab becomes a preview that can be expanded', async () => {
+        await page.goto('https://example.com');
+        const overlay = page.locator('#nozo-overlay-container');
+        await expect(overlay).toBeAttached();
+        await page.evaluate(() => {
+            const link = document.createElement('a');
+            link.href = 'https://example.org/';
+            link.target = '_blank';
+            link.id = 'test-blank-link';
+            link.innerText = 'New tab';
+            document.body.appendChild(link);
+        });
+        const openedTabs = () => context.pages().filter((p) => p.url() === 'https://example.org/').length;
+
+        await page.click('#test-blank-link');
+        await expect(overlay).toHaveClass(/visible/);
+        await expect.poll(openedTabs).toBe(0);
+
+        await page.click('.nozo-maximize-btn');
+        await expect(overlay).not.toHaveClass(/visible/);
+        await expect.poll(openedTabs).toBe(1);
+        await page.waitForTimeout(1000);
+        expect(openedTabs()).toBe(1);
+    });
+
     test('header stripping allows X-Frame-Options blocked sites', async () => {
 
         await page.goto('https://example.com');
