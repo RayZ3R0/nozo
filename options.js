@@ -4,6 +4,7 @@ const storage = typeof browser !== 'undefined' ? browser.storage : chrome.storag
 const DEFAULT_SETTINGS = {
     dropZonePosition: 'bottom-center',
     linkPreviewModifier: 'alt',
+    focusedTabInterceptionEnabled: true,
     openPreviewShortcut: {
         key: 'Alt',
         altKey: true,
@@ -80,6 +81,11 @@ async function loadSettings() {
             modifierRadio.checked = true;
         }
 
+        const focusedTabInterceptionCheckbox = document.getElementById('focusedTabInterceptionEnabled');
+        if (focusedTabInterceptionCheckbox) {
+            focusedTabInterceptionCheckbox.checked = settings.focusedTabInterceptionEnabled;
+        }
+
         renderShortcut('openPreviewShortcut', settings.openPreviewShortcut);
         renderShortcut('copyPreviewShortcut', settings.copyPreviewShortcut);
         renderShortcut('closePreviewShortcut', settings.closePreviewShortcut);
@@ -103,6 +109,9 @@ async function saveSetting(key, value) {
                 break;
             case 'linkPreviewModifier':
                 payload = { linkPreviewModifier: value };
+                break;
+            case 'focusedTabInterceptionEnabled':
+                payload = { focusedTabInterceptionEnabled: value };
                 break;
             case 'openPreviewShortcut':
                 payload = { openPreviewShortcut: value };
@@ -282,6 +291,13 @@ document.addEventListener('DOMContentLoaded', () => {
             saveSetting('linkPreviewModifier', e.target.value);
         });
     });
+
+    const focusedTabInterceptionCheckbox = document.getElementById('focusedTabInterceptionEnabled');
+    if (focusedTabInterceptionCheckbox) {
+        focusedTabInterceptionCheckbox.addEventListener('change', (event) => {
+            saveSetting('focusedTabInterceptionEnabled', event.target.checked);
+        });
+    }
 
     const shortcutButtons = document.querySelectorAll('[data-setting-key]');
     shortcutButtons.forEach(button => {

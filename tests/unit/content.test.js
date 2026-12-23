@@ -500,6 +500,32 @@ describe('Nozo Content Script', () => {
             expect(iframe.src).toBe('about:blank');
         });
 
+        test('openNozo message reports whether the preview opened', () => {
+            const sendResponse = jest.fn();
+
+            sendRuntimeMessage({ action: 'openNozo', url: 'https://example.com/' }, sendResponse);
+            expect(sendResponse).toHaveBeenLastCalledWith({ ok: true });
+
+            sendRuntimeMessage({ action: 'openNozo', url: 'javascript:alert(1)' }, sendResponse);
+            expect(sendResponse).toHaveBeenLastCalledWith({ ok: false });
+        });
+
+        test.each([
+            ['_blank', false],
+            ['_self', true],
+            ['', true],
+        ])('after a form with target "%s", openNozo answers %s', (target, ok) => {
+            const sendResponse = jest.fn();
+            const form = document.createElement('form');
+            form.setAttribute('target', target);
+            document.body.appendChild(form);
+
+            form.dispatchEvent(new Event('submit', { bubbles: true }));
+            sendRuntimeMessage({ action: 'openNozo', url: 'https://example.com/' }, sendResponse);
+
+            expect(sendResponse).toHaveBeenCalledWith({ ok });
+        });
+
         test('closeNozo message hides the overlay', () => {
             const overlay = document.getElementById('nozo-overlay-container');
 

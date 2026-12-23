@@ -138,7 +138,8 @@ h3 {
     border-color: rgba(255, 255, 255, 0.24);
 }
 
-.radio-option {
+.radio-option,
+.checkbox-option {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -150,29 +151,41 @@ h3 {
     transition: all 0.2s ease;
 }
 
-.radio-option:hover {
+.radio-option:hover,
+.checkbox-option:hover {
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(255, 255, 255, 0.15);
 }
 
-.radio-option:has(input:checked) {
+.radio-option:has(input:checked),
+.checkbox-option:has(input:checked) {
     background: rgba(59, 130, 246, 0.15);
     border-color: rgba(59, 130, 246, 0.5);
 }
 
-.radio-option input[type="radio"] {
+.radio-option input[type="radio"],
+.checkbox-option input[type="checkbox"] {
     appearance: none;
     width: 20px;
     height: 20px;
     border: 2px solid rgba(255, 255, 255, 0.3);
-    border-radius: 50%;
     background: transparent;
     cursor: pointer;
+    flex-shrink: 0;
     position: relative;
     transition: all 0.2s ease;
 }
 
-.radio-option input[type="radio"]:checked {
+.radio-option input[type="radio"] {
+    border-radius: 50%;
+}
+
+.checkbox-option input[type="checkbox"] {
+    border-radius: 5px;
+}
+
+.radio-option input[type="radio"]:checked,
+.checkbox-option input[type="checkbox"]:checked {
     border-color: #3b82f6;
     background: #3b82f6;
 }
@@ -189,11 +202,33 @@ h3 {
     border-radius: 50%;
 }
 
-.radio-label {
+.checkbox-option input[type="checkbox"]:checked::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 6px;
+    width: 5px;
+    height: 10px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.radio-label,
+.checkbox-label {
+    display: block;
     font-size: 15px;
     font-weight: 500;
     color: #e4e4e7;
     flex: 1;
+}
+
+.checkbox-description {
+    display: block;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #a1a1aa;
+    margin-top: 4px;
 }
 
 .default-badge {

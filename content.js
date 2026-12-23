@@ -390,6 +390,22 @@ async function initNozo() {
     document.addEventListener('mousedown', disarmModifierShortcut, true);
     window.addEventListener('blur', disarmModifierShortcut);
 
+    // Chromium reports GET and redirected form submissions as plain links, so
+    // remember forms that open a new tab and keep their result there.
+    let newTabFormTimer = null;
+
+    document.addEventListener('submit', (event) => {
+        const target = (event.submitter && event.submitter.getAttribute('formtarget')) || event.target.getAttribute('target');
+        if (!target || ['_self', '_parent', '_top'].includes(target.toLowerCase())) {
+            return;
+        }
+
+        clearTimeout(newTabFormTimer);
+        newTabFormTimer = setTimeout(() => {
+            newTabFormTimer = null;
+        }, 15000);
+    }, true);
+
     let draggedLink = null;
 
     document.addEventListener('dragstart', (e) => {
@@ -468,9 +484,15 @@ async function initNozo() {
         runtime.onMessage.addListener((request, _sender, sendResponse) => {
             try {
                 switch (request && request.action) {
-                    case 'openNozo':
-                        openNozo(request.url);
+                    case 'openNozo': {
+                        // Browsers block http: frames on https: pages.
+                        const blocked = location.protocol === 'https:' && String(request.url).startsWith('http:');
+                        const ok = !blocked && !newTabFormTimer && openNozo(request.url);
+                        if (sendResponse) {
+                            sendResponse({ ok });
+                        }
                         break;
+                    }
                     case 'closeNozo':
                         closeNozo();
                         break;

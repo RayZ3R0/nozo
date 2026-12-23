@@ -46,6 +46,28 @@ describe('Nozo Options Page', () => {
         expect(document.querySelector('input[name="linkPreviewModifier"][value="ctrl"]').checked).toBe(true);
     });
 
+    test('loads disabled focused tab interception setting', async () => {
+        chrome.storage.sync.get.mockResolvedValue({
+            ...options.DEFAULT_SETTINGS,
+            focusedTabInterceptionEnabled: false
+        });
+
+        await options.loadSettings();
+
+        expect(document.getElementById('focusedTabInterceptionEnabled').checked).toBe(false);
+    });
+
+    test('loads saved drop zone position', async () => {
+        chrome.storage.sync.get.mockResolvedValue({
+            ...options.DEFAULT_SETTINGS,
+            dropZonePosition: 'top-center'
+        });
+
+        await options.loadSettings();
+
+        expect(document.querySelector('input[name="dropZonePosition"][value="top-center"]').checked).toBe(true);
+    });
+
     test('saves changed link preview modifier', async () => {
         document.dispatchEvent(new Event('DOMContentLoaded'));
         await Promise.resolve();
@@ -55,6 +77,28 @@ describe('Nozo Options Page', () => {
         radio.dispatchEvent(new Event('change', { bubbles: true }));
 
         expect(chrome.storage.sync.set).toHaveBeenCalledWith({ linkPreviewModifier: 'meta' });
+    });
+
+    test('saves changed focused tab interception setting', async () => {
+        document.dispatchEvent(new Event('DOMContentLoaded'));
+        await Promise.resolve();
+
+        const checkbox = document.getElementById('focusedTabInterceptionEnabled');
+        checkbox.checked = false;
+        checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+
+        expect(chrome.storage.sync.set).toHaveBeenCalledWith({ focusedTabInterceptionEnabled: false });
+    });
+
+    test('saves changed drop zone position', async () => {
+        document.dispatchEvent(new Event('DOMContentLoaded'));
+        await Promise.resolve();
+
+        const radio = document.querySelector('input[name="dropZonePosition"][value="bottom-left"]');
+        radio.checked = true;
+        radio.dispatchEvent(new Event('change', { bubbles: true }));
+
+        expect(chrome.storage.sync.set).toHaveBeenCalledWith({ dropZonePosition: 'bottom-left' });
     });
 
     test('renders default shortcut labels', async () => {

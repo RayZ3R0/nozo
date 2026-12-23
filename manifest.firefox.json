@@ -21,7 +21,8 @@
     },
     "permissions": [
         "declarativeNetRequest",
-        "storage"
+        "storage",
+        "webNavigation"
     ],
     "options_ui": {
         "page": "options.html",

@@ -17,7 +17,8 @@
     "permissions": [
         "declarativeNetRequest",
         "declarativeNetRequestWithHostAccess",
-        "storage"
+        "storage",
+        "webNavigation"
     ],
     "options_page": "options.html",
     "host_permissions": [
