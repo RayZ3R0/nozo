@@ -45,6 +45,36 @@ async function updateRules() {
     }
 }
 
+function isValidPreviewUrl(url) {
+    if (!url) {
+        return false;
+    }
+
+    try {
+        const previewUrl = new URL(url);
+        return previewUrl.protocol === "http:" || previewUrl.protocol === "https:";
+    } catch {
+        return false;
+    }
+}
+
 nativeAPI.runtime.onInstalled.addListener(() => {
     updateRules();
+});
+
+nativeAPI.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (!request || request.action !== "openTab" || !sender.tab || !isValidPreviewUrl(request.url)) {
+        return false;
+    }
+
+    nativeAPI.tabs.create({
+        url: request.url,
+        windowId: sender.tab.windowId,
+        index: sender.tab.index + 1,
+        openerTabId: sender.tab.id
+    }).then(() => sendResponse({ ok: true }), (error) => {
+        console.warn("Nozo: Failed to open tab", error);
+        sendResponse({ ok: false });
+    });
+    return true;
 });

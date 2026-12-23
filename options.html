@@ -46,6 +46,69 @@
             </div>
         </section>
 
+        <section class="setting-group">
+            <h2>Shortcuts</h2>
+            <p class="description">Choose how Nozo opens and controls previews.</p>
+
+            <div class="shortcut-section">
+                <h3>Link preview modifier</h3>
+                <div class="radio-group">
+                    <label class="radio-option">
+                        <input type="radio" name="linkPreviewModifier" value="alt" checked>
+                        <span class="radio-label">Option / Alt</span>
+                        <span class="default-badge">Default</span>
+                    </label>
+
+                    <label class="radio-option">
+                        <input type="radio" name="linkPreviewModifier" value="meta">
+                        <span class="radio-label">Command</span>
+                    </label>
+
+                    <label class="radio-option">
+                        <input type="radio" name="linkPreviewModifier" value="ctrl">
+                        <span class="radio-label">Control</span>
+                    </label>
+
+                    <label class="radio-option">
+                        <input type="radio" name="linkPreviewModifier" value="shift">
+                        <span class="radio-label">Shift</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="shortcut-list">
+                <div class="shortcut-row">
+                    <div>
+                        <h3>Open preview in new tab</h3>
+                    </div>
+                    <div class="shortcut-controls">
+                        <button type="button" class="shortcut-recorder" data-setting-key="openPreviewShortcut" data-allow-modifier-only="true">Option / Alt</button>
+                        <button type="button" class="reset-button" data-reset-key="openPreviewShortcut">Reset</button>
+                    </div>
+                </div>
+
+                <div class="shortcut-row">
+                    <div>
+                        <h3>Copy preview URL</h3>
+                    </div>
+                    <div class="shortcut-controls">
+                        <button type="button" class="shortcut-recorder" data-setting-key="copyPreviewShortcut">C</button>
+                        <button type="button" class="reset-button" data-reset-key="copyPreviewShortcut">Reset</button>
+                    </div>
+                </div>
+
+                <div class="shortcut-row">
+                    <div>
+                        <h3>Close preview</h3>
+                    </div>
+                    <div class="shortcut-controls">
+                        <button type="button" class="shortcut-recorder" data-setting-key="closePreviewShortcut">Escape</button>
+                        <button type="button" class="reset-button" data-reset-key="closePreviewShortcut">Reset</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <div class="status" id="status"></div>
     </div>
 

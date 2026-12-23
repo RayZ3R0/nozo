@@ -12,3 +12,4 @@ yarn-error.log*
 *.zip
 
 nozo-firefox.xpi
+/extension*

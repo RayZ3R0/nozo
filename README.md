@@ -29,6 +29,7 @@ Nozo enhances your browsing workflow by allowing you to "peek" at links before n
 ## Key Features
 
 *   **Seamless Interaction**: Drag and drop mechanic preventing accidental triggers.
+*   **Fast Preview Shortcuts**: Option-click / Alt-click links to preview them instantly, then use configurable shortcuts to open, copy, or close the preview.
 *   **Security First**: Automatically sanitizes URLs and blocks unsafe protocols like `javascript:`.
 *   **Privacy Focused**: Modifies necessary headers locally to allow standard framing without tracking or external servers.
 *   **Lightweight**: Minimal resource footprint with no background processes when idle.
