@@ -3,15 +3,100 @@
 // Cross-browser storage API
 const storage = typeof browser !== 'undefined' ? browser.storage : chrome.storage;
 
-const DEFAULT_POSITION = 'bottom-center';
+const DEFAULT_SETTINGS = {
+    dropZonePosition: 'bottom-center',
+    linkPreviewModifier: 'alt',
+    openPreviewShortcut: {
+        key: 'Alt',
+        altKey: true,
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false
+    },
+    copyPreviewShortcut: {
+        key: 'c',
+        altKey: false,
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false
+    },
+    closePreviewShortcut: {
+        key: 'Escape',
+        altKey: false,
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false
+    }
+};
 
-async function loadDropZonePosition() {
+const MODIFIER_KEYS = ['Alt', 'Control', 'Meta', 'Shift'];
+
+let activeNozoInstanceId = 0;
+
+async function loadSettings() {
     try {
-        const result = await storage.sync.get({ dropZonePosition: DEFAULT_POSITION });
-        return result.dropZonePosition || DEFAULT_POSITION;
+        const result = await storage.sync.get(DEFAULT_SETTINGS);
+        return {
+            ...DEFAULT_SETTINGS,
+            ...result,
+            openPreviewShortcut: normalizeShortcut(result.openPreviewShortcut, DEFAULT_SETTINGS.openPreviewShortcut),
+            copyPreviewShortcut: normalizeShortcut(result.copyPreviewShortcut, DEFAULT_SETTINGS.copyPreviewShortcut),
+            closePreviewShortcut: normalizeShortcut(result.closePreviewShortcut, DEFAULT_SETTINGS.closePreviewShortcut)
+        };
     } catch (err) {
         console.warn('Nozo: Could not load settings, using defaults', err);
-        return DEFAULT_POSITION;
+        return DEFAULT_SETTINGS;
+    }
+}
+
+function normalizeShortcut(shortcut, fallback) {
+    if (!shortcut || typeof shortcut.key !== 'string') {
+        return { ...fallback };
+    }
+
+    return {
+        key: shortcut.key,
+        altKey: Boolean(shortcut.altKey),
+        metaKey: Boolean(shortcut.metaKey),
+        ctrlKey: Boolean(shortcut.ctrlKey),
+        shiftKey: Boolean(shortcut.shiftKey)
+    };
+}
+
+function normalizeKey(key) {
+    return key.length === 1 ? key.toLowerCase() : key;
+}
+
+function matchesShortcut(event, shortcut) {
+    const normalizedShortcut = normalizeShortcut(shortcut, {});
+
+    if (typeof normalizedShortcut.key !== 'string') {
+        return false;
+    }
+
+    const keyMatches = MODIFIER_KEYS.includes(normalizedShortcut.key) ?
+        MODIFIER_KEYS.includes(event.key) :
+        normalizeKey(event.key) === normalizeKey(normalizedShortcut.key);
+
+    return keyMatches &&
+        event.altKey === normalizedShortcut.altKey &&
+        event.metaKey === normalizedShortcut.metaKey &&
+        event.ctrlKey === normalizedShortcut.ctrlKey &&
+        event.shiftKey === normalizedShortcut.shiftKey;
+}
+
+function matchesModifier(event, modifier) {
+    switch (modifier) {
+        case 'alt':
+            return event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey;
+        case 'meta':
+            return event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
+        case 'ctrl':
+            return event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
+        case 'shift':
+            return event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey;
+        default:
+            return false;
     }
 }
 
@@ -20,9 +105,12 @@ async function initNozo() {
         return;
     }
 
+    const instanceId = activeNozoInstanceId + 1;
+    activeNozoInstanceId = instanceId;
+    const isCurrentInstance = () => instanceId === activeNozoInstanceId;
+
     const positionEntireWindow = 'entire-window';
-    // Load user settings
-    const dropZonePosition = await loadDropZonePosition();
+    const settings = await loadSettings();
 
     // Build overlay container
     const overlayContainer = document.createElement('div');
@@ -30,6 +118,7 @@ async function initNozo() {
 
     const wrapper = document.createElement('div');
     wrapper.id = 'nozo-wrapper';
+    wrapper.tabIndex = -1;
 
     const controls = document.createElement('div');
     controls.id = 'nozo-controls';
@@ -51,9 +140,16 @@ async function initNozo() {
     const checkIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
     copyBtn.innerHTML = copyIcon;
 
+    const copyToast = document.createElement('div');
+    copyToast.id = 'nozo-copy-toast';
+    copyToast.setAttribute('role', 'status');
+    copyToast.setAttribute('aria-live', 'polite');
+    copyToast.textContent = 'Link copied';
+
     controls.appendChild(maxBtn);
     controls.appendChild(closeBtn);
     controls.appendChild(copyBtn);
+    controls.appendChild(copyToast);
 
     const modal = document.createElement('div');
     modal.id = 'nozo-modal';
@@ -69,13 +165,16 @@ async function initNozo() {
 
     const dropZone = document.createElement('div');
     dropZone.id = 'nozo-drop-zone';
-    dropZone.className = `nozo-position-${dropZonePosition}`;
+    dropZone.className = `nozo-position-${settings.dropZonePosition}`;
     dropZone.textContent = 'Drop here to Nozo';
 
     document.body.appendChild(overlayContainer);
     document.body.appendChild(dropZone);
 
     const overlay = overlayContainer;
+    let copyToastTimer = null;
+    let closeTimer = null;
+    let modifierShortcutArmed = false;
 
     function isValidPreviewUrl(url) {
         if (!url) {
@@ -95,14 +194,32 @@ async function initNozo() {
             return false;
         }
 
+        clearTimeout(closeTimer);
         iframe.src = url;
         overlay.classList.add('visible');
+        // Parent-page shortcuts can be missed from cross-origin iframes, so focus
+        // the overlay when opening without adding a full focus trap in this step.
+        wrapper.focus({ preventScroll: true });
         return true;
+    }
+
+    function getPreviewableAnchor(target) {
+        if (!target || typeof target.closest !== 'function') {
+            return null;
+        }
+
+        const anchor = target.closest('a[href]');
+        if (!anchor || !isValidPreviewUrl(anchor.href)) {
+            return null;
+        }
+
+        return anchor;
     }
 
     function closeNozo() {
         overlay.classList.remove('visible');
-        setTimeout(() => {
+        clearTimeout(closeTimer);
+        closeTimer = setTimeout(() => {
             iframe.src = 'about:blank';
         }, 350);
     }
@@ -112,9 +229,36 @@ async function initNozo() {
             return false;
         }
 
-        window.open(iframe.src, '_blank');
+        openTab(iframe.src);
         closeNozo();
         return true;
+    }
+
+    async function openTab(url) {
+        // Popup blockers can stop window.open, so ask the background script first.
+        try {
+            const response = await runtime.sendMessage({ action: 'openTab', url });
+            if (response && response.ok) {
+                return;
+            }
+        } catch (err) {
+            console.warn('Nozo: Could not open a tab from the background script', err);
+        }
+
+        window.open(url, '_blank');
+    }
+
+    function showCopyToast() {
+        copyToast.classList.add('visible');
+
+        if (copyToastTimer) {
+            clearTimeout(copyToastTimer);
+        }
+
+        copyToastTimer = setTimeout(() => {
+            copyToast.classList.remove('visible');
+            copyToastTimer = null;
+        }, 1500);
     }
 
     async function copyNozoUrl() {
@@ -126,6 +270,7 @@ async function initNozo() {
             await navigator.clipboard.writeText(iframe.src);
             copyBtn.innerHTML = checkIcon;
             copyBtn.classList.add('copied');
+            showCopyToast();
             setTimeout(() => {
                 copyBtn.innerHTML = copyIcon;
                 copyBtn.classList.remove('copied');
@@ -147,6 +292,10 @@ async function initNozo() {
     }
 
     overlay.addEventListener('click', (e) => {
+        if (!isCurrentInstance()) {
+            return;
+        }
+
         if (e.target === overlay) closeNozo();
     });
 
@@ -156,15 +305,98 @@ async function initNozo() {
 
     copyBtn.addEventListener('click', copyNozoUrl);
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && overlay.classList.contains('visible')) {
+    document.addEventListener('click', (event) => {
+        if (!isCurrentInstance()) {
+            return;
+        }
+
+        if (
+            !matchesModifier(event, settings.linkPreviewModifier) ||
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            !document.body.contains(overlay)
+        ) {
+            return;
+        }
+
+        const anchor = getPreviewableAnchor(event.target);
+        if (!anchor) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        openNozo(anchor.href);
+    }, true);
+
+    document.addEventListener('keydown', (event) => {
+        if (!isCurrentInstance()) {
+            return;
+        }
+
+        if (!overlay.classList.contains('visible')) {
+            return;
+        }
+
+        // Holding Alt after an Alt-click auto-repeats on Windows and Linux.
+        if (event.repeat && MODIFIER_KEYS.includes(event.key)) {
+            return;
+        }
+
+        modifierShortcutArmed = false;
+
+        if (matchesShortcut(event, settings.openPreviewShortcut)) {
+            event.preventDefault();
+            event.stopPropagation();
+            // A modifier on its own runs on release, so Alt+Tab and similar don't trigger it.
+            if (MODIFIER_KEYS.includes(event.key)) {
+                modifierShortcutArmed = true;
+            } else {
+                expandNozo();
+            }
+            return;
+        }
+
+        if (matchesShortcut(event, settings.copyPreviewShortcut)) {
+            event.preventDefault();
+            event.stopPropagation();
+            copyNozoUrl();
+            return;
+        }
+
+        if (matchesShortcut(event, settings.closePreviewShortcut)) {
+            event.preventDefault();
+            event.stopPropagation();
             closeNozo();
         }
-    });
+    }, true);
+
+    document.addEventListener('keyup', (event) => {
+        if (!isCurrentInstance() || !modifierShortcutArmed || !MODIFIER_KEYS.includes(event.key)) {
+            return;
+        }
+
+        modifierShortcutArmed = false;
+        if (overlay.classList.contains('visible')) {
+            event.preventDefault();
+            event.stopPropagation();
+            expandNozo();
+        }
+    }, true);
+
+    const disarmModifierShortcut = () => {
+        modifierShortcutArmed = false;
+    };
+    document.addEventListener('mousedown', disarmModifierShortcut, true);
+    window.addEventListener('blur', disarmModifierShortcut);
 
     let draggedLink = null;
 
     document.addEventListener('dragstart', (e) => {
+        if (!isCurrentInstance()) {
+            return;
+        }
+
         let target = e.target;
         if (target.nodeType === 3) target = target.parentNode;
 
@@ -178,11 +410,15 @@ async function initNozo() {
                 e.dataTransfer.effectAllowed = 'copy';
                 e.dataTransfer.setData('text/plain', anchor.href);
                 e.dataTransfer.setData('text/uri-list', anchor.href);
-            }, dropZonePosition === positionEntireWindow ? 100 : 0);
+            }, settings.dropZonePosition === positionEntireWindow ? 100 : 0);
         }
     });
 
     document.addEventListener('dragend', () => {
+        if (!isCurrentInstance()) {
+            return;
+        }
+
         setTimeout(() => {
             draggedLink = null;
             if (dropZone) {
@@ -224,20 +460,6 @@ async function initNozo() {
         draggedLink = null;
     });
 
-    document.addEventListener('click', (e) => {
-        if (!e.altKey) return;
-
-        let target = e.target;
-        if (target.nodeType === 3) target = target.parentNode;
-
-        const anchor = target.closest('a');
-
-        if (anchor && anchor.href && (anchor.href.startsWith('http://') || anchor.href.startsWith('https://'))) {
-            e.preventDefault();
-            openNozo(anchor.href);
-        }
-    });
-
     // Provide global for E2E testing if needed
     window.openNozo = openNozo;
 
@@ -277,7 +499,7 @@ async function initNozo() {
 
 // Export for testing or auto-run
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { initNozo };
+    module.exports = { initNozo, DEFAULT_SETTINGS, matchesModifier, matchesShortcut, normalizeShortcut };
 } else {
     initNozo();
 }
