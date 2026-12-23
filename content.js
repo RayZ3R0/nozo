@@ -77,6 +77,29 @@ async function initNozo() {
 
     const overlay = overlayContainer;
 
+    function isValidPreviewUrl(url) {
+        if (!url) {
+            return false;
+        }
+
+        try {
+            const previewUrl = new URL(url);
+            return previewUrl.protocol === 'http:' || previewUrl.protocol === 'https:';
+        } catch {
+            return false;
+        }
+    }
+
+    function openNozo(url) {
+        if (!isValidPreviewUrl(url)) {
+            return false;
+        }
+
+        iframe.src = url;
+        overlay.classList.add('visible');
+        return true;
+    }
+
     function closeNozo() {
         overlay.classList.remove('visible');
         setTimeout(() => {
@@ -84,23 +107,21 @@ async function initNozo() {
         }, 350);
     }
 
-    function openNozo(url) {
-        iframe.src = url;
-        overlay.classList.add('visible');
-    }
+    function expandNozo() {
+        if (!isValidPreviewUrl(iframe.src)) {
+            return false;
+        }
 
-    overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) closeNozo();
-    });
-
-    closeBtn.addEventListener('click', closeNozo);
-
-    maxBtn.addEventListener('click', () => {
         window.open(iframe.src, '_blank');
         closeNozo();
-    });
+        return true;
+    }
 
-    copyBtn.addEventListener('click', async () => {
+    async function copyNozoUrl() {
+        if (!isValidPreviewUrl(iframe.src)) {
+            return false;
+        }
+
         try {
             await navigator.clipboard.writeText(iframe.src);
             copyBtn.innerHTML = checkIcon;
@@ -109,10 +130,31 @@ async function initNozo() {
                 copyBtn.innerHTML = copyIcon;
                 copyBtn.classList.remove('copied');
             }, 1500);
+            return true;
         } catch (err) {
             console.error('Nozo: Failed to copy URL', err);
+            return false;
         }
+    }
+
+    function toggleNozo(url) {
+        if (overlay.classList.contains('visible')) {
+            closeNozo();
+            return true;
+        }
+
+        return openNozo(url);
+    }
+
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeNozo();
     });
+
+    closeBtn.addEventListener('click', closeNozo);
+
+    maxBtn.addEventListener('click', expandNozo);
+
+    copyBtn.addEventListener('click', copyNozoUrl);
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && overlay.classList.contains('visible')) {
@@ -175,9 +217,7 @@ async function initNozo() {
 
         const url = draggedLink || e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('URL') || e.dataTransfer.getData('text/plain');
 
-        if (url && (url.startsWith('http://') || url.startsWith('https://'))) {
-            openNozo(url);
-        } else {
+        if (!openNozo(url)) {
             console.warn('Nozo: Blocked potentially unsafe URL:', url);
         }
 
@@ -187,10 +227,35 @@ async function initNozo() {
     // Provide global for E2E testing if needed
     window.openNozo = openNozo;
 
-    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
-        chrome.runtime.onMessage.addListener((request) => {
-            if (request.action === "openNozo" && request.url) {
-                openNozo(request.url);
+    const runtime = typeof browser !== 'undefined' ? browser.runtime : typeof chrome !== 'undefined' ? chrome.runtime : null;
+    if (runtime && runtime.onMessage) {
+        runtime.onMessage.addListener((request, _sender, sendResponse) => {
+            try {
+                switch (request && request.action) {
+                    case 'openNozo':
+                        openNozo(request.url);
+                        break;
+                    case 'closeNozo':
+                        closeNozo();
+                        break;
+                    case 'expandNozo':
+                        expandNozo();
+                        break;
+                    case 'copyNozoUrl':
+                        copyNozoUrl().then((ok) => {
+                            if (sendResponse) {
+                                sendResponse({ ok });
+                            }
+                        });
+                        return true;
+                    case 'toggleNozo':
+                        toggleNozo(request.url);
+                        break;
+                    default:
+                        break;
+                }
+            } catch (err) {
+                console.error('Nozo: Failed to handle runtime message', err);
             }
         });
     }
